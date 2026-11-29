@@ -210,6 +210,142 @@
         color: var(--text);
       }
 
+      /* ---------- Quién quiero ser ---------- */
+      .side-gap {
+        margin-top: 20px;
+      }
+
+      .side-link {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        border: none;
+        background: transparent;
+        color: var(--muted);
+        font-size: 14px;
+        font-weight: 500;
+        padding: 6px 8px;
+        border-radius: 6px;
+        text-align: left;
+        white-space: nowrap;
+      }
+
+      .side-link:hover,
+      .side-link.on {
+        background: var(--hover);
+        color: var(--text);
+      }
+
+      .side-link.on {
+        font-weight: 600;
+      }
+
+      .main.who-mode > .cover-wrap,
+      .main.who-mode > .page {
+        display: none;
+      }
+
+      .who-view {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 56px 16px 0;
+      }
+
+      .who-title {
+        font-size: 36px;
+        font-weight: 700;
+        line-height: 1.2;
+      }
+
+      .who-sub {
+        color: var(--muted);
+        margin-top: 6px;
+      }
+
+      .who-h {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--muted);
+        margin: 32px 0 10px;
+      }
+
+      .who-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .who-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        background: var(--bg-soft);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 5px 5px 5px 14px;
+        font-size: 15px;
+        font-weight: 500;
+      }
+
+      .who-item button {
+        border: none;
+        background: transparent;
+        color: var(--faint);
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font-size: 16px;
+        line-height: 1;
+      }
+
+      .who-item button:hover {
+        background: var(--hover);
+        color: var(--red);
+      }
+
+      .who-empty {
+        color: var(--faint);
+        font-size: 14px;
+      }
+
+      .who-add {
+        display: flex;
+        gap: 8px;
+        margin-top: 14px;
+      }
+
+      .who-add input,
+      .who-notes {
+        border: 1px solid var(--border);
+        background: var(--bg);
+        border-radius: 6px;
+        font-size: 15px;
+        outline: none;
+      }
+
+      .who-add input {
+        flex: 1;
+        min-width: 0;
+        padding: 8px 10px;
+      }
+
+      .who-notes {
+        display: block;
+        width: 100%;
+        min-height: 260px;
+        padding: 12px;
+        line-height: 1.6;
+        resize: vertical;
+      }
+
+      .who-add input:focus,
+      .who-notes:focus {
+        border-color: var(--primary);
+      }
+
       .page {
         max-width: 1200px;
         margin: 0 auto;
@@ -1392,6 +1528,17 @@
           display: none;
         }
       }
+      @media (max-width: 600px) {
+        .side-link {
+          width: auto;
+        }
+        .who-view {
+          padding-top: 28px;
+        }
+        .who-title {
+          font-size: 28px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -1401,6 +1548,8 @@
       <div class="side-label">Años</div>
       <nav class="years" id="years"></nav>
       <button class="year-add" id="yearAdd" onclick="addYear()"></button>
+      <div class="side-label side-gap">Para mí</div>
+      <button class="side-link" id="whoLink" onclick="toggleWho()">✨ Quién quiero ser</button>
       <div class="sync-box" id="syncBox" hidden>
         <div class="who" id="syncWho"></div>
         <div id="syncState"></div>
@@ -1489,6 +1638,22 @@
       <div id="board"></div>
       <input type="file" id="visionFile" accept="image/*" multiple hidden />
     </div>
+
+    <!-- Quién quiero ser: la persona en la que me estoy convirtiendo -->
+    <section class="who-view" id="whoView" hidden>
+      <h1 class="who-title">✨ Quién quiero ser</h1>
+      <p class="who-sub">La persona en la que me estoy convirtiendo.</p>
+
+      <h2 class="who-h">Me estoy convirtiendo en…</h2>
+      <div class="who-list" id="whoList"></div>
+      <form class="who-add" id="whoForm">
+        <input id="whoInput" placeholder="Ej. Ingeniera, PhD, Maquillista…" autocomplete="off" />
+        <button class="btn" type="submit"><svg class="i"><use href="#i-plus" /></svg>Agregar</button>
+      </form>
+
+      <h2 class="who-h">Notas</h2>
+      <textarea class="who-notes" id="whoNotes" placeholder="Escribe lo que quieras: cómo será esa versión de ti, qué hace cada día, por qué quieres llegar ahí…"></textarea>
+    </section>
     </main>
     </div>
 
@@ -1985,7 +2150,7 @@
         const years = yearList();
         document.getElementById("years").innerHTML = years
           .map((y) => {
-            const on = y === store.current;
+            const on = !whoOpen && y === store.current;
             const pct = stats(store.years[y].goals).pct;
             return `<div class="year ${on ? "on" : ""}">
               <button class="year-btn" onclick="switchYear('${y}')" ${on ? 'aria-current="page"' : ""}>${y}<span class="year-pct">${pct}%</span></button>
@@ -1998,6 +2163,13 @@
       }
 
       function switchYear(y) {
+        if (whoOpen) {
+          whoOpen = false;
+          if (y === store.current) {
+            render();
+            return window.scrollTo(0, 0);
+          }
+        }
         if (y === store.current) return;
         hideToast();
         store.current = y;
@@ -2038,8 +2210,71 @@
         showToast(`Año ${y} eliminado`);
       }
 
+      /* ---------- Quién quiero ser (es de todos los años, no de uno) ---------- */
+      let whoOpen = false;
+      const WHO_START = ["Ingeniera", "Máster", "PhD", "Teóloga", "Maquillista", "Diseñadora gráfica"];
+
+      function who() {
+        if (!store.who)
+          store.who = { items: WHO_START.map((text) => ({ id: uid(), text })), notes: "" };
+        return store.who;
+      }
+
+      function toggleWho() {
+        whoOpen = !whoOpen;
+        hideToast();
+        render();
+        window.scrollTo(0, 0);
+      }
+
+      function renderWho() {
+        document.querySelector(".main").classList.toggle("who-mode", whoOpen);
+        document.getElementById("whoView").hidden = !whoOpen;
+        document.getElementById("whoLink").classList.toggle("on", whoOpen);
+        if (!whoOpen) return;
+        const w = who();
+        document.getElementById("whoList").innerHTML = w.items.length
+          ? w.items
+              .map(
+                (it) => `<span class="who-item">${esc(it.text)}<button type="button" title="Quitar" aria-label="Quitar ${esc(it.text)}" onclick="removeWho('${it.id}')">×</button></span>`,
+              )
+              .join("")
+          : `<span class="who-empty">Aún no agregas nada. Escribe abajo en quién te quieres convertir.</span>`;
+        const notes = document.getElementById("whoNotes");
+        if (document.activeElement !== notes) notes.value = w.notes || "";
+      }
+
+      function removeWho(id) {
+        const w = who();
+        const it = w.items.find((x) => x.id === id);
+        if (!it) return;
+        snapshot();
+        w.items = w.items.filter((x) => x.id !== id);
+        save();
+        render();
+        showToast(`"${it.text}" quitado`);
+      }
+
+      document.getElementById("whoForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const input = document.getElementById("whoInput");
+        const text = input.value.trim();
+        if (!text) return;
+        who().items.push({ id: uid(), text });
+        input.value = "";
+        save();
+        render();
+        input.focus();
+      });
+
+      document.getElementById("whoNotes").addEventListener("input", (e) => {
+        who().notes = e.target.value;
+        save();
+      });
+
       /* ---------- Render ---------- */
       function render() {
+        renderWho();
         renderYears();
         renderCover();
         renderHeader();
