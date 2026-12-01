@@ -270,80 +270,66 @@
         margin: 32px 0 10px;
       }
 
+      /* Lista tipo Notion / Notas de Apple: una línea por cosa */
       .who-list {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
+        list-style: none;
       }
 
-      .who-item {
-        display: inline-flex;
-        align-items: center;
+      .who-row {
+        display: flex;
+        align-items: flex-start;
         gap: 4px;
-        background: var(--bg-soft);
-        border: 1px solid var(--border);
-        border-radius: 999px;
-        padding: 5px 5px 5px 14px;
-        font-size: 15px;
-        font-weight: 500;
-      }
-
-      .who-item button {
-        border: none;
-        background: transparent;
-        color: var(--faint);
-        width: 24px;
-        height: 24px;
-        border-radius: 50%;
-        display: grid;
-        place-items: center;
+        padding: 2px 0;
         font-size: 16px;
-        line-height: 1;
+        line-height: 1.6;
       }
 
-      .who-item button:hover {
-        background: var(--hover);
-        color: var(--red);
+      .who-row::before {
+        content: "•";
+        width: 22px;
+        flex-shrink: 0;
+        text-align: center;
+        font-size: 20px;
+        line-height: 1.3;
       }
 
-      .who-empty {
-        color: var(--faint);
-        font-size: 14px;
-      }
-
-      .who-add {
-        display: flex;
-        gap: 8px;
-        margin-top: 14px;
-      }
-
-      .who-add input,
-      .who-notes {
-        border: 1px solid var(--border);
-        background: var(--bg);
-        border-radius: 6px;
-        font-size: 15px;
-        outline: none;
-      }
-
-      .who-add input {
+      .who-text {
         flex: 1;
         min-width: 0;
-        padding: 8px 10px;
+        outline: none;
+        word-break: break-word;
+      }
+
+      .who-text:empty::before {
+        content: attr(data-ph);
+        color: var(--faint);
+      }
+
+      .who-row.new::before {
+        color: var(--faint);
+      }
+
+      .who-row.new .who-text:not(:focus):empty::before {
+        content: "Escribe aquí y presiona Enter";
       }
 
       .who-notes {
         display: block;
         width: 100%;
-        min-height: 260px;
-        padding: 12px;
+        min-height: 240px;
+        border: none;
+        background: transparent;
+        font-size: 16px;
         line-height: 1.6;
-        resize: vertical;
+        resize: none;
+        outline: none;
+        padding: 0;
       }
 
-      .who-add input:focus,
-      .who-notes:focus {
-        border-color: var(--primary);
+      .who-hint {
+        font-size: 12px;
+        color: var(--faint);
+        margin-top: 8px;
       }
 
       .page {
@@ -1645,11 +1631,8 @@
       <p class="who-sub">La persona en la que me estoy convirtiendo.</p>
 
       <h2 class="who-h">Me estoy convirtiendo en…</h2>
-      <div class="who-list" id="whoList"></div>
-      <form class="who-add" id="whoForm">
-        <input id="whoInput" placeholder="Ej. Ingeniera, PhD, Maquillista…" autocomplete="off" />
-        <button class="btn" type="submit"><svg class="i"><use href="#i-plus" /></svg>Agregar</button>
-      </form>
+      <ul class="who-list" id="whoList"></ul>
+      <p class="who-hint">Enter para una línea nueva · borra todo el texto de una línea para quitarla</p>
 
       <h2 class="who-h">Notas</h2>
       <textarea class="who-notes" id="whoNotes" placeholder="Escribe lo que quieras: cómo será esa versión de ti, qué hace cada día, por qué quieres llegar ahí…"></textarea>
@@ -2233,42 +2216,122 @@
         document.getElementById("whoLink").classList.toggle("on", whoOpen);
         if (!whoOpen) return;
         const w = who();
-        document.getElementById("whoList").innerHTML = w.items.length
-          ? w.items
+        const list = document.getElementById("whoList");
+        // Si estás escribiendo en la lista no se redibuja (no pierdes el cursor)
+        if (!list.contains(document.activeElement)) {
+          list.innerHTML =
+            w.items
               .map(
-                (it) => `<span class="who-item">${esc(it.text)}<button type="button" title="Quitar" aria-label="Quitar ${esc(it.text)}" onclick="removeWho('${it.id}')">×</button></span>`,
+                (it) =>
+                  `<li class="who-row" data-id="${it.id}"><span class="who-text" contenteditable="true" spellcheck="false" data-ph="Escribe aquí">${esc(it.text)}</span></li>`,
               )
-              .join("")
-          : `<span class="who-empty">Aún no agregas nada. Escribe abajo en quién te quieres convertir.</span>`;
+              .join("") +
+            `<li class="who-row new"><span class="who-text" contenteditable="true" spellcheck="false" data-ph="Escribe aquí"></span></li>`;
+        }
         const notes = document.getElementById("whoNotes");
         if (document.activeElement !== notes) notes.value = w.notes || "";
+        notes.style.height = "auto";
+        notes.style.height = Math.max(240, notes.scrollHeight) + "px";
       }
 
-      function removeWho(id) {
+      // Pone el cursor al final de una línea
+      function focusEnd(el) {
+        if (!el) return;
+        el.focus();
+        const r = document.createRange();
+        r.selectNodeContents(el);
+        r.collapse(false);
+        const s = window.getSelection();
+        s.removeAllRanges();
+        s.addRange(r);
+      }
+
+      const rowText = (row) => row.querySelector(".who-text");
+      const cleanText = (el) => el.textContent.replace(/\s+/g, " ").trim();
+
+      const whoList = document.getElementById("whoList");
+
+      whoList.addEventListener("input", (e) => {
+        const row = e.target.closest(".who-row");
+        if (!row || row.classList.contains("new")) return;
+        const it = who().items.find((x) => x.id === row.dataset.id);
+        if (it) {
+          it.text = cleanText(e.target);
+          save();
+        }
+      });
+
+      whoList.addEventListener("keydown", (e) => {
+        const row = e.target.closest(".who-row");
+        if (!row) return;
         const w = who();
-        const it = w.items.find((x) => x.id === id);
-        if (!it) return;
-        snapshot();
-        w.items = w.items.filter((x) => x.id !== id);
-        save();
-        render();
-        showToast(`"${it.text}" quitado`);
-      }
+        const el = rowText(row);
 
-      document.getElementById("whoForm").addEventListener("submit", (e) => {
-        e.preventDefault();
-        const input = document.getElementById("whoInput");
-        const text = input.value.trim();
-        if (!text) return;
-        who().items.push({ id: uid(), text });
-        input.value = "";
+        if (e.key === "Enter") {
+          e.preventDefault();
+          const text = cleanText(el);
+          if (!text) return;
+          if (row.classList.contains("new")) {
+            w.items.push({ id: uid(), text });
+            el.textContent = "";
+            save();
+            el.blur();
+            render();
+            focusEnd(rowText(whoList.querySelector(".who-row.new")));
+          } else {
+            // Línea nueva justo debajo
+            const i = w.items.findIndex((x) => x.id === row.dataset.id);
+            const fresh = { id: uid(), text: "" };
+            w.items.splice(i + 1, 0, fresh);
+            el.blur();
+            render();
+            focusEnd(rowText(whoList.querySelector(`[data-id="${fresh.id}"]`)));
+          }
+        }
+
+        // Borrar en una línea vacía la quita y sube a la anterior
+        if (e.key === "Backspace" && !cleanText(el) && !row.classList.contains("new")) {
+          e.preventDefault();
+          const prev = row.previousElementSibling;
+          w.items = w.items.filter((x) => x.id !== row.dataset.id);
+          save();
+          el.blur();
+          render();
+          focusEnd(prev && rowText(whoList.querySelector(`[data-id="${prev.dataset.id}"]`)));
+        }
+
+        if (e.key === "ArrowUp" && row.previousElementSibling) {
+          e.preventDefault();
+          focusEnd(rowText(row.previousElementSibling));
+        }
+        if (e.key === "ArrowDown" && row.nextElementSibling) {
+          e.preventDefault();
+          focusEnd(rowText(row.nextElementSibling));
+        }
+      });
+
+      // Si dejas una línea vacía y sales, se quita sola
+      whoList.addEventListener("focusout", (e) => {
+        const row = e.target.closest(".who-row");
+        if (!row || row.classList.contains("new") || cleanText(e.target)) return;
+        const w = who();
+        if (!w.items.some((x) => x.id === row.dataset.id)) return;
+        w.items = w.items.filter((x) => x.id !== row.dataset.id);
         save();
-        render();
-        input.focus();
+        setTimeout(renderWho);
+      });
+
+      // Pegar solo texto, sin formato
+      whoList.addEventListener("paste", (e) => {
+        e.preventDefault();
+        const t = (e.clipboardData || window.clipboardData).getData("text").replace(/\s+/g, " ");
+        document.execCommand("insertText", false, t);
       });
 
       document.getElementById("whoNotes").addEventListener("input", (e) => {
         who().notes = e.target.value;
+        e.target.style.height = "auto";
+        e.target.style.height = Math.max(240, e.target.scrollHeight) + "px";
         save();
       });
 
