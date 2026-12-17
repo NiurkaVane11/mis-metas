@@ -903,6 +903,63 @@
         height: 12px;
       }
 
+      /* Prioridad estilo Notion */
+      .prio {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 1px 7px;
+        border-radius: 4px;
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 18px;
+        white-space: nowrap;
+        background: var(--pb);
+        color: var(--pt);
+      }
+      .prio::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--pt);
+        opacity: 0.8;
+      }
+      .prio.p-urgente { --pb: #fdebec; --pt: #c4554d; }
+      .prio.p-importante { --pb: #fbecdd; --pt: #c2722f; }
+      .prio.p-medio { --pb: #e7f3f8; --pt: #3a7ca5; }
+      @media (prefers-color-scheme: dark) {
+        .prio.p-urgente { --pb: #522e2a; --pt: #ffb3ad; }
+        .prio.p-importante { --pb: #5c3b23; --pt: #ffc58f; }
+        .prio.p-medio { --pb: #143a4e; --pt: #9fd3f0; }
+      }
+      .card.done .prio {
+        opacity: 0.5;
+      }
+      .prio-pick {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .prio-pick button {
+        font: inherit;
+        border: 0;
+        cursor: pointer;
+        opacity: 0.45;
+        transition: opacity 0.15s, box-shadow 0.15s;
+      }
+      .prio-pick button:hover {
+        opacity: 0.8;
+      }
+      .prio-pick button.on {
+        opacity: 1;
+        box-shadow: 0 0 0 1.5px var(--pt);
+      }
+      .prio-pick .prio.p-none {
+        --pb: var(--hover);
+        --pt: var(--muted);
+      }
+
       .prop.late {
         color: var(--red);
         font-weight: 500;
@@ -1767,6 +1824,15 @@
             placeholder="Detalles, fechas, recursos…"
           ></textarea>
         </div>
+        <div class="field">
+          <label>Prioridad</label>
+          <div class="prio-pick" id="gPrio" role="radiogroup" aria-label="Prioridad">
+            <button type="button" class="prio p-urgente" data-p="urgente" role="radio">Urgente</button>
+            <button type="button" class="prio p-importante" data-p="importante" role="radio">Importante</button>
+            <button type="button" class="prio p-medio" data-p="medio" role="radio">Medio</button>
+            <button type="button" class="prio p-none" data-p="" role="radio">Sin prioridad</button>
+          </div>
+        </div>
         <div class="row">
           <div class="field">
             <label for="gSection">Sección</label>
@@ -1990,6 +2056,22 @@
         doneAt: null,
         ...extra,
       });
+
+      const PRIOS = {
+        urgente: { label: "Urgente", rank: 0 },
+        importante: { label: "Importante", rank: 1 },
+        medio: { label: "Medio", rank: 2 },
+      };
+      const prioRank = (g) => (PRIOS[g.priority] ? PRIOS[g.priority].rank : 3);
+      let pickedPrio = "";
+      function setPrioPick(p) {
+        pickedPrio = PRIOS[p] ? p : "";
+        document.querySelectorAll("#gPrio button").forEach((b) => {
+          const on = b.dataset.p === pickedPrio;
+          b.classList.toggle("on", on);
+          b.setAttribute("aria-checked", on);
+        });
+      }
 
       function migrate(d) {
         d.migrations = d.migrations || [];
@@ -2406,7 +2488,9 @@
             .filter(
               (g) => filter === "all" || (filter === "done" ? g.done : !g.done),
             )
-            .sort((a, b) => a.done - b.done); // pendientes primero
+            .sort(
+              (a, b) => a.done - b.done || prioRank(a) - prioRank(b),
+            ); // pendientes primero, luego por prioridad
 
           let body = visible.map(cardHtml).join("");
           if (!visible.length && t.total)
@@ -2435,6 +2519,8 @@
 
       function cardHtml(g) {
         const props = [];
+        if (PRIOS[g.priority])
+          props.push(`<span class="prio p-${g.priority}">${PRIOS[g.priority].label}</span>`);
         if (g.note) props.push(`<span class="prop">${esc(g.note)}</span>`);
         if (g.due) {
           const late = isLate(g);
@@ -2475,7 +2561,7 @@
         else {
           const g = data.goals.find((x) => x.id === id);
           if (!g) return;
-          clip.push({ id: g.id, text: g.text, note: g.note || "", due: g.due || "" });
+          clip.push({ id: g.id, text: g.text, note: g.note || "", due: g.due || "", priority: g.priority || "" });
         }
         saveClip();
         render();
@@ -2491,7 +2577,7 @@
         if (!clip.length) return;
         const n = clip.length;
         clip.forEach((c) =>
-          data.goals.push(newGoal(sectionId, c.text, c.note, { due: c.due })),
+          data.goals.push(newGoal(sectionId, c.text, c.note, { due: c.due, priority: c.priority || "" })),
         );
         clip = [];
         saveClip();
@@ -2594,6 +2680,7 @@
         document.getElementById("gText").value = g ? g.text : "";
         document.getElementById("gNote").value = g ? g.note : "";
         document.getElementById("gDue").value = g ? g.due : "";
+        setPrioPick(g ? g.priority : "");
         document.getElementById("gSection").value =
           g?.sectionId || sectionId || data.sections[0].id;
         updateGoalHint();
@@ -2615,6 +2702,7 @@
           text: document.getElementById("gText").value.trim(),
           note: document.getElementById("gNote").value.trim(),
           due: document.getElementById("gDue").value,
+          priority: pickedPrio,
           sectionId: document.getElementById("gSection").value,
         };
         if (!fields.text) return;
@@ -2629,12 +2717,18 @@
           data.goals.push(
             newGoal(fields.sectionId, fields.text, fields.note, {
               due: fields.due,
+              priority: fields.priority,
             }),
           );
         }
         save();
         closeModals();
         render();
+      });
+
+      document.getElementById("gPrio").addEventListener("click", (e) => {
+        const b = e.target.closest("button[data-p]");
+        if (b) setPrioPick(b.dataset.p);
       });
 
       document.getElementById("gDelete").addEventListener("click", () => {
