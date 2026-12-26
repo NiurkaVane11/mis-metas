@@ -11,6 +11,7 @@ Página para organizar tus metas del año por secciones, marcar las que cumples 
 
 - **Tablero por secciones:** Académica, Carrera, Salud, Idioma, Finanzas… Puedes crear, renombrar, cambiar el color o eliminar secciones.
 - **Metas:** agrégalas, edítalas (haz clic en la meta), elimínalas o márcalas como cumplidas. Cada meta puede tener una nota y una fecha límite, y avisa cuando está vencida.
+- **12 semanas:** elige hasta 3 metas del año, ponles acciones semanales y mira tu porcentaje de cada semana.
 - **Progreso:** resumen con el porcentaje general, cumplidas, pendientes y vencidas, además de una barra de progreso por sección.
 - **Vision board:** sube imágenes que te inspiren y aparecen como portada, cada una con su frase. También puedes arrastrarlas a la página.
 - **Deshacer:** si eliminas algo por error, puedes recuperarlo desde el aviso que aparece abajo.
